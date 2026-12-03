@@ -210,6 +210,23 @@ def build_video_command(url, site, destination, ffmpeg, ytdlp, deno, cookie, pla
     return args + ['--', url]
 
 
+def download_bilibili(args, log):
+    media_blocked = False
+
+    def report(line):
+        nonlocal media_blocked
+        is_media_error = line.startswith('[download]') or 'unable to download video data' in line
+        if is_media_error and ('HTTP Error 403' in line or 'HTTP Error 567' in line):
+            media_blocked = True
+        log(line)
+
+    status = run_tool(args, report)
+    if status and media_blocked:
+        log('哔哩哔哩媒体请求被拒绝，改用 HTTP 分段下载重试。')
+        return run_tool([*args[:-2], '--http-chunk-size', '512K', *args[-2:]], log)
+    return status
+
+
 def download_video(raw, destination, cookies, playlist, douyin_fallback, log):
     successes = 0
     failures = []
@@ -232,7 +249,7 @@ def download_video(raw, destination, cookies, playlist, douyin_fallback, log):
                 log(f'{SITES[site][0]} · 开始下载')
             with private_cookie_copy(cookie) as copy:
                 args = build_video_command(url, site, destination, ffmpeg, ytdlp, deno, copy, playlist)
-                status = run_tool(args, log)
+                status = download_bilibili(args, log) if site == 'bilibili' else run_tool(args, log)
             if status and site == 'douyin':
                 douyin_fallback(url, destination, cookie, ffmpeg, log)
             elif status:

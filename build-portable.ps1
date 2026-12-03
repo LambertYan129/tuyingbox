@@ -60,7 +60,7 @@ try {
     $env:PYTHONUTF8 = $previousUtf8
 }
 
-$release = Join-Path $dist '图影盒v1.1.4-便携版'
+$release = Join-Path $dist '图影盒v1.1.5-便携版'
 $tools = Join-Path $release 'tools'
 New-Item -ItemType Directory -Path $tools -Force | Out-Null
 Copy-Item -LiteralPath $ytDlpPath -Destination (Join-Path $tools 'yt-dlp.exe')
