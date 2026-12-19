@@ -32,6 +32,44 @@ QUALITY = {'标准': (21, 31, '192k'), '高画质 / 高音质': (17, 24, '256k')
 FFMPEG_STALL_TIMEOUT = 90
 
 
+DIRECTORY_MODES = {'video', 'speed', 'subtitle', 'extract', 'audio', 'image'}
+
+
+def scan_inputs(roots, mode, existing, control, log):
+    """Yield only new inputs. Never follow links or Windows junctions into other trees."""
+    if mode not in DIRECTORY_MODES:
+        raise ValueError('当前任务不支持目录导入。')
+    extensions = {'.' + ext for ext in INPUTS[mode].split()}
+    seen = set(existing)
+    visited = set()
+
+    def failed(exc):
+        log(f'无法读取，已跳过 · {exc}')
+
+    for raw in roots:
+        control.check()
+        root = Path(raw)
+        if not root.is_dir():
+            raise ValueError(f'输入目录不存在或无法访问 · {root}')
+        for folder, dirs, files in os.walk(root, onerror=failed, followlinks=False):
+            control.check()
+            base = Path(folder)
+            if base in visited:
+                dirs.clear()
+                continue
+            visited.add(base)
+            dirs[:] = sorted((d for d in dirs if not (base / d).is_symlink()
+                              and not (base / d).is_junction()), key=str.casefold)
+            for name in sorted(files, key=str.casefold):
+                control.check()
+                path = base / name
+                if path.suffix.lower() not in extensions or path in seen or path.is_symlink():
+                    continue
+                if path.is_file():
+                    seen.add(path)
+                    yield path
+
+
 @dataclass(frozen=True)
 class Options:
     mode: str

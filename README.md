@@ -1,4 +1,4 @@
-# 图影盒 v1.1.5
+# 图影盒 v1.1.6
 
 <img src="assets/app.png" width="72" height="72" alt="图影盒标志">
 
@@ -9,10 +9,18 @@
 | 栏目 | 功能 |
 | --- | --- |
 | 下载图片 | 批量下载 X／Twitter 图片，可按日期和数量筛选。支持抖音图文。选择 Instagram 可同时保存帖子中的图片和视频。 |
-| 下载视频 | 支持 YouTube、X／Twitter、哔哩哔哩、抖音和 Instagram 视频。一行一个链接，可选下载完整播放列表。YouTube 需要处理 JavaScript 时会调用 Deno。 |
+| 下载视频 | 支持 YouTube、X／Twitter、哔哩哔哩、抖音、Instagram 和 TikTok 视频。一行一个链接，可选下载完整播放列表。YouTube 需要处理 JavaScript 时会调用 Deno。 |
 | 编辑图片 | 支持拖入、排序、横向或竖向拼接，在导出 PNG 前可实时查看预览和成品尺寸。 |
 | 格式转换 | 视频转 MP4、MKV、MOV、WebM，支持无损封装或重新编码、保持音高变速和压制 ASS 字幕。也支持按音轨提取音频、音频转码、网易云音乐 NCM 转换，以及图片转换、等比缩放和旋转。 |
 | PDF 转 PNG | 第五个标签页。直接渲染 PDF 页面，支持整份导出或指定页码。默认 600 DPI，可选 150、300、450、600、900、1200 DPI。 |
+
+## v1.1.6 更新
+
+- 「格式转换」的文件列表支持 `Ctrl+A` 全选和 `Delete` 移除所选，源文件不受影响。
+- 视频、普通音频和图片任务可递归导入目录。输入路径按回车、浏览选择文件夹或直接拖入目录，程序会按任务筛选扩展名，跳过已在列表中的路径。核对列表后点击「开始转换」。
+- 列表为空时，可以填入目录后直接点击「开始转换」，扫描完成后自动处理匹配的文件。
+- 新增 TikTok 视频下载，支持完整视频链接及 TikTok 分享短链接。Cookies 设置中新增 TikTok。
+- 随附的 yt-dlp 更新至 `2026.12.12`。
 
 ## v1.1.5 更新
 
@@ -48,7 +56,7 @@
 
 ## 下载与使用
 
-1. 前往 [Releases](https://github.com/LambertYan129/tuyingbox/releases) 下载 `tuyingbox-v1.1.5-windows-x64.zip`。
+1. 前往 [Releases](https://github.com/LambertYan129/tuyingbox/releases) 下载 `tuyingbox-v1.1.6-windows-x64.zip`。
 2. 在 Windows 64 位电脑上完整解压，双击 `图影盒.exe`。
 3. 下载目录默认为 `%USERPROFILE%\Downloads\图影盒`，运行时会定位到当前账号的用户目录。需要登录时，在 **Cookies 设置** 中为对应网站选择符合 Netscape 格式的 `.txt` 文件。
 
@@ -78,7 +86,7 @@ $python = (Resolve-Path .\.venv\Scripts\python.exe).Path
 .\build-portable.ps1 -Python $python
 ```
 
-构建输出为 `dist\图影盒v1.1.5-便携版\`。运行或分发时，请随 `图影盒.exe` 保留该目录中的运行组件。工具没有加入 `PATH` 时，使用 `-YtDlp`、`-FFmpeg`、`-FFprobe`、`-Deno` 和 `-NcmDump` 指定各自的 EXE 路径。用 `-NcmDumpLicense` 指定上游 ncmdump 的 LICENSE.txt。Chromium 放在自定义目录时，使用 `-ChromiumDirectory` 指定 `chrome-headless-shell.exe` 所在目录。
+构建输出为 `dist\图影盒v1.1.6-便携版\`。运行或分发时，请随 `图影盒.exe` 保留该目录中的运行组件。工具没有加入 `PATH` 时，使用 `-YtDlp`、`-FFmpeg`、`-FFprobe`、`-Deno` 和 `-NcmDump` 指定各自的 EXE 路径。用 `-NcmDumpLicense` 指定上游 ncmdump 的 LICENSE.txt。Chromium 放在自定义目录时，使用 `-ChromiumDirectory` 指定 `chrome-headless-shell.exe` 所在目录。
 
 ## 反馈问题
 

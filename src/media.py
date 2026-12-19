@@ -23,8 +23,9 @@ SITES = {
     'bilibili': ('哔哩哔哩', ('bilibili.com', 'b23.tv', 'bili2233.cn')),
     'douyin': ('抖音', ('douyin.com', 'iesdouyin.com')),
     'instagram': ('Instagram', ('instagram.com',)),
+    'tiktok': ('TikTok', ('tiktok.com',)),
 }
-VIDEO_SITES = ('youtube', 'twitter', 'bilibili', 'douyin', 'instagram')
+VIDEO_SITES = ('youtube', 'twitter', 'bilibili', 'douyin', 'instagram', 'tiktok')
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 
@@ -235,7 +236,7 @@ def download_video(raw, destination, cookies, playlist, douyin_fallback, log):
             continue
         try:
             url, site = site_url(line, VIDEO_SITES)
-            cookie = cookie_path(cookies[site], site)
+            cookie = cookie_path(cookies.get(site, ''), site)
             if site == 'instagram':
                 log('Instagram · 开始下载视频')
                 download_gallery(site, url, destination, cookie, '', '', log, videos_only=True)

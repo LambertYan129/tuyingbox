@@ -42,7 +42,7 @@ class App:
     def __init__(self, root, drag_enabled=True):
         self.root = root
         self.drag_enabled = drag_enabled
-        root.title('图影盒 v1.1.5')
+        root.title('图影盒 v1.1.6')
         self.display = Display(root)
         self.dpi = self.display.dpi()
         root.tk.call('tk', 'scaling', self.dpi / 72)
@@ -86,7 +86,7 @@ class App:
         self.mark.grid(row=0, column=0, sticky='w', padx=(0, self.px(10)))
         self.set_mark()
         ttk.Label(header, text='图影盒', style='Brand.TLabel').grid(row=0, column=1, sticky='w')
-        ttk.Label(header, text='v1.1.5', style='Muted.TLabel').grid(row=0, column=2, padx=(self.px(8), 0), sticky='s', pady=(0, self.px(4)))
+        ttk.Label(header, text='v1.1.6', style='Muted.TLabel').grid(row=0, column=2, padx=(self.px(8), 0), sticky='s', pady=(0, self.px(4)))
         self.cookie_button = ttk.Button(header, text='Cookies 设置', command=self.edit_cookies)
         self.cookie_button.grid(row=0, column=4, sticky='e')
 
@@ -315,7 +315,8 @@ class App:
 
     def add_video_tab(self, tab):
         ttk.Label(tab, text='视频链接', style='Title.TLabel').grid(row=0, column=0, sticky='w')
-        ttk.Label(tab, text='YouTube、X / Twitter、哔哩哔哩、抖音、Instagram · 一行一个链接',
+        sites = '、'.join(media.SITES[site][0] for site in media.VIDEO_SITES)
+        ttk.Label(tab, text=f'{sites} · 一行一个链接',
                   style='Hint.TLabel').grid(row=1, column=0, sticky='w', pady=(3, 7))
         self.video_text = tk.Text(tab, height=4, width=1, wrap='word', undo=True, font=self.fonts['body'],
                                   fg=INK, bg=SURFACE, insertbackground=INK, selectbackground=PALE, selectforeground=INK,
@@ -677,7 +678,7 @@ class App:
         for panel in (self.conversion, self.pdf):
             if panel.running:
                 panel.stop_button.state(['disabled'])
-        self.status.set('正在停止转换…')
+        self.status.set('正在停止扫描…' if self.conversion.scanning else '正在停止转换…')
         try:
             self.task_control.cancel()
         except OSError as exc:
@@ -704,7 +705,18 @@ class App:
             if event == 'conversion_row':
                 self.conversion.apply_row(*value)
                 continue
+            if event == 'conversion_inputs':
+                if not self.task_control.cancelled.is_set():
+                    self.conversion.insert_paths(value)
+                    self.status.set(f'正在扫描输入目录，列表共 {len(self.conversion.queue)} 个文件…')
+                    break  # 分批更新列表，给停止按钮和窗口绘制留出时间。
+                continue
             if event in ('done', 'error', 'cancelled'):
+                scanning = self.conversion.scanning
+                if scanning and self.task_control.cancelled.is_set():
+                    event, value = 'cancelled', '扫描已停止，保留已加入列表的文件。'
+                if event == 'done' and self.conversion.convert_after_scan and self.conversion.queue:
+                    self.root.after_idle(self.conversion.start)
                 self.busy = False
                 self.task_control = None
                 if self.close_after_task:
@@ -719,7 +731,7 @@ class App:
                 for button in self.action_buttons:
                     button.state(['!disabled'])
                 status = {'done': '任务完成，详情见日志。', 'error': '任务失败，详情见日志。',
-                          'cancelled': '转换已停止。'}
+                          'cancelled': '扫描已停止。' if scanning else '转换已停止。'}
                 self.status.set(status[event])
                 if event != 'cancelled':
                     value = ('错误 · ' if event == 'error' else '完成 · ') + value
@@ -738,7 +750,7 @@ class App:
             messagebox.showinfo('任务运行中', '请等待当前任务结束后关闭。', parent=self.root)
         elif self.close_after_task:
             self.root.destroy()
-        elif messagebox.askyesno('停止转换并退出', '停止当前转换并关闭图影盒？已完成的文件会保留。',
+        elif messagebox.askyesno('停止任务并退出', '停止当前任务并关闭图影盒？已完成的文件会保留。',
                                  parent=self.root, default='no'):
             if not self.busy:
                 self.root.destroy()

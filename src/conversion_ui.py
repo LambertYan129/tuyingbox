@@ -44,6 +44,9 @@ class ConversionPanel:
         self.scale_var = tk.StringVar(value='100%')
         self.rotation_var = tk.StringVar(value='不旋转')
         self.subtitle = tk.StringVar()
+        self.input_directory = tk.StringVar()
+        self.scanning = False
+        self.convert_after_scan = False
         self.directory = tk.StringVar()
         self.hint = tk.StringVar()
         self.detail = tk.StringVar()
@@ -92,8 +95,16 @@ class ConversionPanel:
         self.add_button.pack(side='left')
         self.remove_button = ttk.Button(bar, text='移除所选', command=self.remove_selected)
         self.remove_button.pack(side='left', padx=6)
-        if app.drag_enabled:
-            ttk.Label(bar, text='也可拖入文件', style='Hint.TLabel').pack(side='left', padx=4)
+        self.input_bar = ttk.Frame(bar, style='Card.TFrame')
+        self.input_bar.columnconfigure(1, weight=1)
+        ttk.Label(self.input_bar, text='输入目录', style='Card.TLabel').grid(row=0, column=0, padx=(6, 7))
+        self.input_entry = ttk.Entry(self.input_bar, textvariable=self.input_directory, width=1)
+        self.input_entry.grid(row=0, column=1, sticky='ew')
+        self.input_entry.bind('<Return>', self.scan_input)
+        self.input_button = ttk.Button(self.input_bar, text='浏览', command=self.choose_input)
+        self.input_button.grid(row=0, column=2, padx=6)
+        self.scan_button = ttk.Button(self.input_bar, text='扫描（含子目录）', command=self.scan_input)
+        self.scan_button.grid(row=0, column=3)
 
         files = ttk.Frame(tab, style='Card.TFrame')
         files.grid(row=4, column=0, sticky='nsew')
@@ -111,6 +122,9 @@ class ConversionPanel:
         scroll.grid(row=0, column=1, sticky='ns')
         self.tree.configure(yscrollcommand=scroll.set)
         self.tree.bind('<<TreeviewSelect>>', self.selection_changed)
+        self.tree.bind('<Control-a>', self.select_all)
+        self.tree.bind('<Control-A>', self.select_all)
+        self.tree.bind('<Delete>', self.remove_selected)
         if app.drag_enabled:
             self.tree.drop_target_register(DND_FILES)
             self.tree.dnd_bind('<<Drop>>', self.drop_files)
@@ -149,6 +163,10 @@ class ConversionPanel:
         return box
 
     def change_mode(self, _event=None):
+        if self.mode in conversion.DIRECTORY_MODES:
+            self.input_bar.pack(side='left', fill='x', expand=True)
+        else:
+            self.input_bar.pack_forget()
         self.format_box.configure(values=conversion.FORMATS[self.mode])
         self.format_box.current(0)
         self.form_changed()
@@ -228,11 +246,59 @@ class ConversionPanel:
     def drop_files(self, event):
         self.add_paths(self.root.tk.splitlist(event.data))
 
+    def choose_input(self):
+        folder = filedialog.askdirectory(parent=self.root, title='选择输入目录（包含子目录）', mustexist=True)
+        if folder:
+            self.input_directory.set(str(Path(folder)))
+            self.scan_input()
+
+    def scan_input(self, _event=None, *, convert=False):
+        raw = self.input_directory.get().strip().strip('"\'')
+        if not raw:
+            self.input_entry.focus_set()
+            self.app.log('请先填写输入目录，或点击「浏览」选择目录。')
+            return
+        try:
+            folder = media.clean_path(raw)
+        except (OSError, ValueError, RuntimeError) as exc:
+            self.app.log(f'输入目录无效 · {exc}')
+            return
+        self.scan_directories([folder], convert=convert)
+
+    def scan_directories(self, folders, *, convert=False):
+        if self.running or self.app.busy or self.mode not in conversion.DIRECTORY_MODES:
+            self.app.log('当前无法导入目录，请检查任务类型或等待任务结束。')
+            return
+        mode = self.mode
+        existing = tuple(self.queue.values())
+        control = media.ToolControl()
+        self.scanning = True
+        self.convert_after_scan = convert
+        self.edit_state(False)
+
+        def scan():
+            count = 0
+            batch = []
+            for path in conversion.scan_inputs(folders, mode, existing, control, self.app.log):
+                count += 1
+                batch.append(path)
+                if len(batch) == 300:
+                    self.app.events.put(('conversion_inputs', batch))
+                    batch = []
+            if batch:
+                self.app.events.put(('conversion_inputs', batch))
+            if not count:
+                return '没有新的匹配文件，请检查任务类型或文件是否已在列表中。'
+            return f'新增 {count} 个文件，含子目录。' + ('' if convert else '请核对列表后点击「开始转换」。')
+
+        self.app.launch('扫描输入目录', scan, control=control)
+
     def add_paths(self, paths):
         if self.running:
             return
         seen = set(self.queue.values())
         added = []
+        folders = []
         for raw in paths:
             try:
                 path = media.clean_path(raw)
@@ -242,24 +308,49 @@ class ConversionPanel:
             if path in seen:
                 continue
             if path.is_dir():
-                self.app.log(f'请添加文件。已跳过目录 {path}')
+                folders.append(path)
                 continue
+            seen.add(path)
+            added.append(path)
+        if added:
+            self.insert_paths(added, select=True)
+            self.tree.focus_set()
+        if folders:
+            if len(folders) == 1:
+                self.input_directory.set(str(folders[0]))
+            self.scan_directories(folders)
+
+    def insert_paths(self, paths, select=False):
+        select = select or not self.queue
+        for path in paths:
             key = self.tree.insert('', 'end', text=path.name, values=('待处理',))
             self.queue[key] = path
-            seen.add(path)
-            added.append(key)
-        if added:
-            self.tree.selection_set(added[0])
-            self.tree.see(added[0])
+            if select:
+                self.tree.selection_set(key)
+                self.tree.focus(key)
+                self.tree.see(key)
+                select = False
+        self.tree.heading('#0', text=f'文件（{len(self.queue)}）')
 
-    def remove_selected(self):
+    def select_all(self, _event=None):
+        if self.queue:
+            self.tree.selection_set(tuple(self.queue))
+        return 'break'
+
+    def remove_selected(self, _event=None):
         if self.running:
             return
-        for key in self.tree.selection():
+        selected = self.tree.selection()
+        for key in selected:
             del self.queue[key]
             self.details.pop(key, None)
-            self.tree.delete(key)
+        if selected:
+            self.tree.delete(*selected)
+            self.tree.heading('#0', text=f'文件（{len(self.queue)}）')
+            if not self.queue:
+                self.input_directory.set('')
         self.selection_changed()
+        return 'break'
 
     def selected_key(self):
         selected = self.tree.selection()
@@ -267,7 +358,11 @@ class ConversionPanel:
 
     def selection_changed(self, _event=None):
         key = self.selected_key()
-        self.detail.set(self.details.get(key) or (str(self.queue[key]) if key else '输出目录留空时，保存到各源文件所在目录。'))
+        count = len(self.tree.selection())
+        if count > 1:
+            self.detail.set(f'已选 {count} / {len(self.queue)} 个文件 · Delete 仅从列表移除，转换将处理整个列表。')
+        else:
+            self.detail.set(self.details.get(key) or (str(self.queue[key]) if key else 'Ctrl+A 全选 · Delete 从列表移除 · 输出目录留空时保存到各源文件所在目录。'))
         self.request_probe()
 
     def request_probe(self):
@@ -332,6 +427,9 @@ class ConversionPanel:
         if self.app.busy:
             return
         if not self.queue:
+            if self.mode in conversion.DIRECTORY_MODES and self.input_directory.get().strip():
+                self.scan_input(convert=True)
+                return
             messagebox.showinfo('请选择文件', '请添加要转换的文件。', parent=self.root)
             return
         by_duration = self.speed_mode.get() == FIXED_DURATION
@@ -373,10 +471,18 @@ class ConversionPanel:
 
     def edit_state(self, enabled):
         self.running = not enabled
+        if enabled and self.scanning:
+            self.scanning = False
+            self.convert_after_scan = False
+            if self.queue and self.tree.winfo_viewable():
+                self.tree.focus_set()
+            self.request_probe()
+        self.stop_button.configure(text='停止扫描' if self.scanning else '停止转换')
         self.stop_button.state(['disabled' if enabled else '!disabled'])
         widgets = (self.mode_box, self.format_box, self.kind, self.quality, self.speed_box, self.speed_entry,
                    self.speed_quality, self.track_box, self.scale, self.rotation, self.add_button, self.remove_button,
-                   self.output_entry, self.output_button, self.subtitle_entry, self.subtitle_button)
+                   self.output_entry, self.output_button, self.subtitle_entry, self.subtitle_button,
+                   self.input_entry, self.input_button, self.scan_button)
         for widget in widgets:
             widget.state(['!disabled' if enabled else 'disabled'])
 
