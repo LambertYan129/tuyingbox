@@ -1,99 +1,68 @@
+# Run with pwsh 7 on Windows x64. Compiles into a NEW directory on every invocation.
 param(
-    [string]$Python = 'python',
-    [string]$YtDlp = 'yt-dlp',
-    [string]$FFmpeg = 'ffmpeg',
-    [string]$FFprobe = 'ffprobe',
-    [string]$Deno = 'deno',
-    [string]$NcmDump = 'ncmdump',
-    [string]$NcmDumpLicense,
-    [string]$FFmpegLicense,
-    [string]$ChromiumDirectory,
-    [string]$BuildPythonPath,
-    [string]$DestinationRoot = (Join-Path $PSScriptRoot 'dist')
+  [string]$Python='python',
+  [Parameter(Mandatory)][string]$ToolsDirectory,
+  [string]$Npm='npm.cmd',
+  [string]$InnoCompiler,
+  [string]$SigningKey,
+  [string]$DestinationRoot,
+  [switch]$UseCompiled
 )
-
-$ErrorActionPreference = 'Stop'
-$project = $PSScriptRoot
-$build = Join-Path $project '.build'
-$dist = $DestinationRoot
-
-function Find-Application([string]$Name) {
-    if (Test-Path -LiteralPath $Name -PathType Leaf) {
-        return (Resolve-Path -LiteralPath $Name).Path
-    }
-    return (Get-Command $Name -CommandType Application -ErrorAction Stop).Source
-}
-
-$ytDlpPath = Find-Application $YtDlp
-$ffmpegPath = Find-Application $FFmpeg
-$ffprobePath = Find-Application $FFprobe
-$denoPath = Find-Application $Deno
-$ncmDumpPath = Find-Application $NcmDump
-if (-not $NcmDumpLicense) {
-    $NcmDumpLicense = Join-Path (Split-Path $ncmDumpPath) 'LICENSE.txt'
-}
-if (-not (Test-Path -LiteralPath $NcmDumpLicense -PathType Leaf)) {
-    throw 'Set -NcmDumpLicense to the LICENSE.txt from the ncmdump release source.'
-}
-if (-not $ChromiumDirectory) {
-    $shell = & $Python -c "from playwright.sync_api import sync_playwright; from pathlib import Path; p = sync_playwright().start(); c = Path(p.chromium.executable_path); print(next(c.parent.parent.parent.glob('chromium_headless_shell-*/chrome-headless-shell-win64'), '')); p.stop()"
-    if ($LASTEXITCODE -ne 0 -or -not $shell) { throw 'Set -ChromiumDirectory to the Playwright Chromium headless shell directory.' }
-    $ChromiumDirectory = $shell
-}
-if (-not (Test-Path -LiteralPath (Join-Path $ChromiumDirectory 'chrome-headless-shell.exe') -PathType Leaf)) {
-    throw 'Chromium headless shell is missing.'
-}
-
-$previous = $env:PYTHONPATH
-$previousUtf8 = $env:PYTHONUTF8
+$ErrorActionPreference='Stop'
+$env:PYTHONUTF8='1'
+$version='1.2.0'
+Push-Location $PSScriptRoot
 try {
-    if ($BuildPythonPath) { $env:PYTHONPATH = $BuildPythonPath }
-    $env:PYTHONUTF8 = '1'
-    $pdfLicenses = & $Python -B -c 'from importlib.metadata import files; print(next(p for p in files("pypdfium2") if p.name == "METADATA").locate().parent / "licenses")'
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $pdfLicenses -PathType Container)) {
-        throw 'Install pypdfium2 from requirements-build.txt to provide the PDFium renderer and licenses.'
+  $tools=(Resolve-Path -LiteralPath $ToolsDirectory).Path
+  if (-not $DestinationRoot) { $DestinationRoot="dist/v$version" }
+  $target=[IO.Path]::GetFullPath($DestinationRoot,$PSScriptRoot)
+  if(Test-Path -LiteralPath $target){ throw "Choose a new release directory. $target already exists." }
+  $cache=Join-Path $PSScriptRoot '.build'
+  $app=Join-Path $cache ("release-"+[Guid]::NewGuid().ToString('N'))
+  $worker=Join-Path $cache 'workers'
+  $core=Join-Path $cache 'releasecore/app'
+  if(-not $UseCompiled) {
+    Push-Location web
+    try {
+      & $Npm ci --ignore-scripts --no-audit
+      if($LASTEXITCODE){throw 'npm ci failed'}
+      & $Npm run typecheck
+      if($LASTEXITCODE){throw 'TypeScript validation failed'}
+      & $Npm run build
+      if($LASTEXITCODE){throw 'Web build failed'}
+    } finally {Pop-Location}
+    & $Python -B -m PyInstaller --noconfirm --workpath .build/pyinstaller --distpath .build/releasecore portable.spec
+    if($LASTEXITCODE){throw 'Core build failed'}
+    $icon=(Resolve-Path 'assets/app.ico').Path
+    & $Python -B -m PyInstaller --noconfirm --onefile --noconsole --name update-worker --icon $icon --workpath .build/uw --specpath .build --distpath $worker src/update_worker.py
+    if($LASTEXITCODE){throw 'Worker build failed'}
+  }
+  New-Item -ItemType Directory $app | Out-Null
+  & ./scripts/host.ps1 -Python $Python -Output $app
+  Copy-Item -LiteralPath "$core/_internal","$core/media-core.exe","$worker/update-worker.exe" -Destination $app -Recurse
+  Copy-Item -LiteralPath web/dist -Destination "$app/web" -Recurse
+  New-Item -ItemType Directory "$app/tools" | Out-Null
+  foreach($name in 'yt-dlp.exe','ffmpeg.exe','ffprobe.exe','deno.exe'){
+    Copy-Item -LiteralPath "$tools/$name" -Destination "$app/tools"
+  }
+  if(-not (Test-Path -LiteralPath "$tools/chromium/chrome-headless-shell.exe")){throw 'Playwright Chromium headless shell missing.'}
+  Copy-Item -Path "$tools/chromium" -Destination "$app/tools" -Recurse -Exclude '*.log','*.dmp'
+  Copy-Item -LiteralPath '使用说明.txt','CHANGELOG.md','THIRD_PARTY_NOTICES.md' -Destination $app
+  & $Python -B scripts/licenses.py "$app/licenses"
+  if($LASTEXITCODE){throw 'License collection failed'}
+  if($SigningKey){
+    $out=Join-Path $cache ("assets-"+[Guid]::NewGuid().ToString('N'))
+    & $Python -B scripts/build_updates.py --root $app --version $version --out $out --key $SigningKey
+    if($LASTEXITCODE){throw 'Release signing failed'}
+    if($InnoCompiler){
+      & $InnoCompiler "/DAppRoot=$app" "/DOutputRoot=$out" installer.iss
+      if($LASTEXITCODE){throw 'Installer build failed'}
+      $installer="TuYingBox-Setup-v$version.exe"
+      $hash=(Get-FileHash -LiteralPath "$out/$installer" -Algorithm SHA256).Hash.ToLowerInvariant()
+      "$hash  $installer" | Set-Content -LiteralPath "$out/$installer.sha256" -Encoding ascii
     }
-    & $Python -B -m PyInstaller --noconfirm --workpath $build --distpath $dist (Join-Path $project 'portable.spec')
-    if ($LASTEXITCODE -ne 0) { throw "PyInstaller exited with code $LASTEXITCODE." }
-} finally {
-    $env:PYTHONPATH = $previous
-    $env:PYTHONUTF8 = $previousUtf8
-}
-
-$release = Join-Path $dist '图影盒v1.1.6-便携版'
-$tools = Join-Path $release 'tools'
-New-Item -ItemType Directory -Path $tools -Force | Out-Null
-Copy-Item -LiteralPath $ytDlpPath -Destination (Join-Path $tools 'yt-dlp.exe')
-Copy-Item -LiteralPath $ffmpegPath -Destination (Join-Path $tools 'ffmpeg.exe')
-Copy-Item -LiteralPath $ffprobePath -Destination (Join-Path $tools 'ffprobe.exe')
-Copy-Item -LiteralPath $denoPath -Destination (Join-Path $tools 'deno.exe')
-Copy-Item -LiteralPath $ncmDumpPath -Destination (Join-Path $tools 'ncmdump.exe')
-Copy-Item -LiteralPath $ChromiumDirectory -Destination (Join-Path $tools 'chromium') -Recurse
-
-$notices = Join-Path $release 'licenses'
-New-Item -ItemType Directory -Path $notices -Force | Out-Null
-$pythonLicense = & $Python -B -c 'import sys; from pathlib import Path; print(Path(sys.base_prefix) / "LICENSE.txt")'
-if (Test-Path -LiteralPath $pythonLicense) {
-    Copy-Item -LiteralPath $pythonLicense -Destination (Join-Path $notices 'Python.txt')
-}
-if (-not $FFmpegLicense) {
-    $FFmpegLicense = Join-Path (Split-Path (Split-Path $ffmpegPath)) 'LICENSE'
-}
-if (Test-Path -LiteralPath $FFmpegLicense -PathType Leaf) {
-    Copy-Item -LiteralPath $FFmpegLicense -Destination (Join-Path $notices 'FFmpeg.txt')
-}
-Copy-Item -LiteralPath $NcmDumpLicense -Destination (Join-Path $notices 'ncmdump.txt')
-Copy-Item -LiteralPath $pdfLicenses -Destination (Join-Path $notices 'pypdfium2') -Recurse
-$pythonPackages = & $Python -B -c 'import sysconfig; print(sysconfig.get_path("purelib"))'
-foreach ($package in @('gallery_dl', 'pillow', 'requests', 'certifi', 'charset_normalizer', 'idna', 'urllib3', 'playwright', 'tkinterdnd2', 'greenlet', 'pyee')) {
-    foreach ($metadata in Get-ChildItem -LiteralPath $pythonPackages -Directory -Filter "$package-*.dist-info") {
-        $folder = Join-Path $notices $metadata.Name
-        New-Item -ItemType Directory -Path $folder -Force | Out-Null
-        Get-ChildItem -LiteralPath $metadata.FullName | Where-Object Name -Match '^(licen[sc]es?|copying|notice)' |
-            Copy-Item -Destination $folder -Recurse
-    }
-}
-Copy-Item -LiteralPath (Join-Path $project '使用说明.txt') -Destination $release
-Copy-Item -LiteralPath (Join-Path $project 'THIRD_PARTY_NOTICES.md') -Destination $release
-Copy-Item -LiteralPath (Join-Path $project 'CHANGELOG.md') -Destination $release
-Write-Output $release
+    Copy-Item -Path "$out/*" -Destination $app
+  }
+  Copy-Item -LiteralPath $app -Destination $target -Recurse
+  Write-Output $target
+} finally {Pop-Location}

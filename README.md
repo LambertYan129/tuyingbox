@@ -1,97 +1,70 @@
-# 图影盒 v1.1.6
+# 图影盒 v1.2.0
 
-<img src="assets/app.png" width="72" height="72" alt="图影盒标志">
+Windows 10 / 11 x64 媒体工具，集成图片与视频下载、拼图、格式转换、字幕压制和 PDF 高清导出。
 
-图影盒是一款 Windows 便携工具，可下载图片和视频、预览并拼接图片、批量转换媒体，以及将 PDF 页面导出为高清 PNG。
+[下载最新正式版](https://github.com/LambertYan129/tuyingbox/releases/latest) · [版本记录](CHANGELOG.md) · [使用说明](使用说明.txt)
 
-## 功能
+![图影盒的左侧玻璃导航和视频下载页面](docs/screenshots/download.png)
 
-| 栏目 | 功能 |
+## 下载和安装
+
+从 [Releases](https://github.com/LambertYan129/tuyingbox/releases) 的 Assets 选择一个文件。
+
+| 文件 | 适用场景 |
 | --- | --- |
-| 下载图片 | 批量下载 X／Twitter 图片，可按日期和数量筛选。支持抖音图文。选择 Instagram 可同时保存帖子中的图片和视频。 |
-| 下载视频 | 支持 YouTube、X／Twitter、哔哩哔哩、抖音、Instagram 和 TikTok 视频。一行一个链接，可选下载完整播放列表。YouTube 需要处理 JavaScript 时会调用 Deno。 |
-| 编辑图片 | 支持拖入、排序、横向或竖向拼接，在导出 PNG 前可实时查看预览和成品尺寸。 |
-| 格式转换 | 视频转 MP4、MKV、MOV、WebM，支持无损封装或重新编码、保持音高变速和压制 ASS 字幕。也支持按音轨提取音频、音频转码、网易云音乐 NCM 转换，以及图片转换、等比缩放和旋转。 |
-| PDF 转 PNG | 第五个标签页。直接渲染 PDF 页面，支持整份导出或指定页码。默认 600 DPI，可选 150、300、450、600、900、1200 DPI。 |
+| `TuYingBox-Setup-v1.2.0.exe` | 中文安装向导，支持选择目录、创建快捷方式和卸载 |
+| `tuyingbox-v1.2.0-windows-x64.zip` | 便携使用，完整解压后双击 `图影盒.exe`。也可作为后续同系列版本的离线更新包 |
 
-## v1.1.6 更新
+系统需提供 [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download)。无需手动安装 Python 或配置 FFmpeg。程序默认下载到当前用户的 `Downloads\图影盒`，可以在设置中修改。
 
-- 「格式转换」的文件列表支持 `Ctrl+A` 全选和 `Delete` 移除所选，源文件不受影响。
-- 视频、普通音频和图片任务可递归导入目录。输入路径按回车、浏览选择文件夹或直接拖入目录，程序会按任务筛选扩展名，跳过已在列表中的路径。核对列表后点击「开始转换」。
-- 列表为空时，可以填入目录后直接点击「开始转换」，扫描完成后自动处理匹配的文件。
-- 新增 TikTok 视频下载，支持完整视频链接及 TikTok 分享短链接。Cookies 设置中新增 TikTok。
-- 随附的 yt-dlp 更新至 `2026.12.12`。
+**从 v1.1.x 升级** 请将安装版或便携版放到新目录，在「设置 → 常规 → 导入设置」选择旧版 settings.json。程序只读取已知字段，请确认原有 Cookies 文件路径仍可用。v1.2.0 不包含加密 NCM 解密转换。
 
-## v1.1.5 更新
+## 支持的网站
 
-- 哔哩哔哩的视频或音频请求遇到 HTTP 403 或 567 时，自动改用 HTTP 分段下载重试。
+| 网站 | 图片 | 视频 |
+| --- | --- | --- |
+| YouTube | — | 视频、播放列表，自动配置 Deno |
+| X / Twitter | 账号批量、帖子、起始日期和数量 | 支持 |
+| 哔哩哔哩 | — | 支持 |
+| 抖音 | 网页图文 | 支持 |
+| Instagram | 帖子、Reel、单条 Stories，自动识别图片与视频 | 可仅保存视频，含单条 Stories |
+| TikTok | — | 视频原始链接和分享短链 |
 
-## v1.1.4 更新
+- 下载页面可选清晰度、编码偏好、音频、字幕和封面。站点可用格式、内容权限和网络环境会影响结果。详见[下载与网络说明](docs/downloads.md)。
+- Instagram 限时动态请粘贴含编号的完整链接，例如 <https://www.instagram.com/stories/example/123456789/>。不确定是照片还是视频时使用「下载图片 → Instagram」。接口出现 500 等错误时会尝试网页播放器，只匹配指定动态。内容需要在当前账号下仍可查看。
+- 在「设置 → Cookies」选择网站并点击「登录并导入」，在独立窗口登录后点击「保存登录状态」。图影盒仅保存当前站点的 Cookies，使用当前 Windows 用户加密，不读取外部浏览器资料。部分网站可能限制内嵌登录，仍可手动选择 Netscape 格式的 .txt，不支持 JSON 或 Header String。
+- 任务失败时，在任务中心展开「错误详情」查看阶段、HTTP 状态和处理建议。「复制脱敏详情」仅复制诊断信息。请勿分享 Cookies、个人设置或含隐私的原始日志。
+- 任务中心支持进度、暂停和继续下载、取消、重试和打开目录。可按站点分类，设置命名模板、下载并发、重复文件策略、代理及完成通知。无痕模式停止保存新历史。
 
-- **PDF 转 PNG**按所选 DPI 从 PDF 原始页面渲染矢量文字和表格线。适合导出 FIFA 文件中的小字和细表格。扫描图的细节仍取决于原图质量。
-- **YouTube 下载**随附 yt-dlp 更新至 `2026.11.23`。该版本修复了部分新播放器的 JavaScript 解析错误。
+## 本地处理
 
-完整更新记录见 [CHANGELOG.md](CHANGELOG.md)。
+- **拼图** 支持横向、纵向、拖动排序和实时预览，输出 PNG。
+- **格式转换** 支持视频封装或重编码、普通音频转换、提取音轨、图片格式转换、等比缩放和旋转。输入目录可递归筛选匹配文件，列表支持 Ctrl+A 和 Delete。
+- **视频变速** 按 0.25 到 4 倍或目标时长处理并保持音高。压制 ASS 时可以手动选字幕，或匹配视频旁的同名文件。
+- **PDF 转 PNG** 直接渲染页面内容，支持选页和 150 至 1200 DPI，默认 600 DPI。扫描件清晰度仍取决于原始图像。
 
-## v1.1.3 更新
+![图影盒顶部导航与拼图工作区](docs/screenshots/collage.png)
 
-- 在「格式转换 → 压制 ASS 字幕」中添加视频，并选择 `.ass` 文件。字幕的文字、样式和特效会烧录进画面。字幕指定的字体可提前安装到 Windows。
-- 字幕栏留空时，按视频文件名匹配同目录下的 ASS，可一次处理多组视频和字幕。手动选择的字幕用于当前队列。
-- 成品默认输出为 MP4，也可选择 MKV、MOV 或 WebM，文件名添加 `_字幕压制`。
+## 外观和更新
 
-## 从 v1.0 升级到 v1.1.1
+在「设置 → 外观」中选择松绿、海蓝、琥珀、莓红或自定义颜色。主题色会同步应用到背景、玻璃面板、导航栏和控件。深色模式使用较亮的深灰底色，并保留主题色调。
 
-- **视频格式**支持 MKV、MP4、MOV、AVI、WebM、M4V、TS 等输入，自动模式优先无损封装。
-- **视频变速**支持 0.25×–4×，默认保持音高。可设固定倍率，也可输入秒数、分:秒或时:分:秒作为目标时长。成品文件名会标出倍率或目标时长，例如 `视频_变速_1.5x.mp4` 和 `视频_变速_140s.mp4`。
-- **音频提取与转换**支持 MP3、M4A、FLAC、WAV、AAC、OGG、Opus。可选择源文件的音轨序号。
-- **NCM 转换**默认还原文件中的 MP3 或 FLAC，并保留可读取的标签和封面。也可以主动指定音频输出格式。
-- **图片转换**支持 PNG、JPG、WebP、AVIF、GIF、低画质 GIF、ICO、PDF 输出。可同时按 75%／25% 等比缩放，并向左或向右旋转 90°。
-- **批量转换**支持多选和拖放，显示每个文件的进度与结果。同名成品自动编号。留空输出目录时，成品保存到各自的源文件目录。
-- **变速修复与任务控制**修复部分 VP9 视频变速卡在 0% 的问题。可点击「停止转换」，也可通过关闭窗口停止并退出。源文件和已完成的成品会保留。
+![海蓝主题的深色外观设置](docs/screenshots/appearance.png)
 
-## v1.1.2 更新
+- 默认采用左侧导航，点击右上角布局按钮可切换到顶部。设置中心可调主题、背景模糊、透明度、界面缩放、动画与低性能模式。玻璃折射基于 [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass)。
+- 运行时每 6 小时最多自动检查一次 GitHub 正式发布，也可关闭或手动检查。用户确认后才下载。升级前请保存工作并完成现有任务。
+- 支持文件级增量、完整包回退、签名验证和离线更新。独立组件升级来自本项目发布的已签名版本。详见[更新说明](docs/updates.md)、[安装与卸载](docs/installer.md)。
 
-- 在「下载图片」中选择 Instagram，粘贴帖子或 Reel 链接，即可保存其中的图片和视频。
-- 在「下载视频」中粘贴 Instagram 帖子或 Reel 链接时，只保存视频。需要登录的内容可在「Cookies 设置」中为 Instagram 选择 Netscape 文件。
+## 从源码构建
 
-## 下载与使用
-
-1. 前往 [Releases](https://github.com/LambertYan129/tuyingbox/releases) 下载 `tuyingbox-v1.1.6-windows-x64.zip`。
-2. 在 Windows 64 位电脑上完整解压，双击 `图影盒.exe`。
-3. 下载目录默认为 `%USERPROFILE%\Downloads\图影盒`，运行时会定位到当前账号的用户目录。需要登录时，在 **Cookies 设置** 中为对应网站选择符合 Netscape 格式的 `.txt` 文件。
-
-便携版带有运行所需的 Python、FFmpeg、yt-dlp、Deno、Chromium、ncmdump 和 PDFium。窗口会跟随 Windows 显示缩放调整字号、控件和布局。
-
-使用 Get cookies.txt LOCALLY 时，导出格式选 **Netscape**。图影盒的文件导入支持 Netscape `.txt`。JSON 和 Header String 无法直接导入。登录状态、可访问范围和平台响应会影响下载结果。请保存你有权下载的媒体。
-
-更多操作见[使用说明](使用说明.txt)。
-
-## 从源码运行与构建
-
-需要 Windows x64、带 Tk 的 Python 3.14，以及可在 PowerShell 中找到的 `yt-dlp.exe`、`ffmpeg.exe`、`ffprobe.exe`、`deno.exe` 和 `ncmdump.exe`。也可以用下方构建脚本的参数为各工具指定完整路径。
-
-在仓库根目录运行：
+在 Windows x64 上准备 Python 3.14、Node.js 24 与 npm、PowerShell 7、.NET Framework 4.8 和 WebView2。安装依赖后准备一个工具目录，放入 yt-dlp.exe、ffmpeg.exe、ffprobe.exe、deno.exe 和 Playwright 对应的 chromium 子目录，内含 chrome-headless-shell.exe 及配套资源。版本与许可见[第三方声明](THIRD_PARTY_NOTICES.md)。
 
 ```powershell
-python -m venv .venv
-$python = (Resolve-Path .\.venv\Scripts\python.exe).Path
-& $python -m pip install -r requirements-build.txt
-& $python -m playwright install chromium --only-shell
-& $python src/launcher.py
+python -m pip install -r requirements-build.txt
+python -m unittest discover -s tests -v
+./build-portable.ps1 -ToolsDirectory 'D:\TuYingBox-Tools'
 ```
 
-关闭从源码运行的窗口后，构建便携包：
+脚本默认在 `dist/v1.2.0` 创建本地便携程序，目标目录须为空且尚未创建。首次构建需联网获取前端依赖与许可。发布者还需要 Inno Setup 及独立管理的签名密钥，详见[维护者构建说明](docs/updates.md)。自建版本应使用自己的更新仓库和签名密钥。
 
-```powershell
-.\build-portable.ps1 -Python $python
-```
-
-构建输出为 `dist\图影盒v1.1.6-便携版\`。运行或分发时，请随 `图影盒.exe` 保留该目录中的运行组件。工具没有加入 `PATH` 时，使用 `-YtDlp`、`-FFmpeg`、`-FFprobe`、`-Deno` 和 `-NcmDump` 指定各自的 EXE 路径。用 `-NcmDumpLicense` 指定上游 ncmdump 的 LICENSE.txt。Chromium 放在自定义目录时，使用 `-ChromiumDirectory` 指定 `chrome-headless-shell.exe` 所在目录。
-
-## 反馈问题
-
-请附上软件版本、Windows 版本、操作步骤和相关任务日志。提交前请遮住账号、个人路径和私密链接，Cookies 文件只保存在自己的设备上。
-
-## 第三方组件
-
-依赖和便携包组件的来源见[第三方组件说明](THIRD_PARTY_NOTICES.md)。
+请只处理有权使用的内容，并遵守适用法律和网站条款。

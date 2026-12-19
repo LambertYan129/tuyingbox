@@ -24,9 +24,9 @@ VIDEO_FORMATS = ('MP4', 'MKV', 'MOV', 'WebM')
 AUDIO_FORMATS = ('MP3', 'M4A', 'FLAC', 'WAV', 'AAC', 'OGG', 'Opus')
 IMAGE_FORMATS = ('PNG', 'JPG', 'WebP', 'AVIF', 'GIF', 'GIF（低画质）', 'ICO', 'PDF')
 INPUTS = {'video': VIDEO_INPUTS, 'speed': VIDEO_INPUTS, 'subtitle': VIDEO_INPUTS, 'extract': VIDEO_INPUTS,
-          'audio': AUDIO_INPUTS, 'ncm': 'ncm', 'image': IMAGE_INPUTS}
+          'audio': AUDIO_INPUTS, 'image': IMAGE_INPUTS}
 FORMATS = {'video': VIDEO_FORMATS, 'speed': VIDEO_FORMATS, 'subtitle': VIDEO_FORMATS, 'extract': AUDIO_FORMATS,
-           'audio': AUDIO_FORMATS, 'ncm': ('原始格式（MP3 / FLAC）', *AUDIO_FORMATS), 'image': IMAGE_FORMATS}
+           'audio': AUDIO_FORMATS, 'image': IMAGE_FORMATS}
 QUALITY = {'标准': (21, 31, '192k'), '高画质 / 高音质': (17, 24, '256k'),
            '小体积': (27, 39, '128k')}
 FFMPEG_STALL_TIMEOUT = 90
@@ -338,21 +338,6 @@ def convert_audio(source, target, options, info, progress, control=None):
     ffmpeg_progress(source, target, arguments, source_duration(info, tracks[options.track]), progress, control=control)
 
 
-def convert_ncm(source, folder, options, progress, control=None):
-    log = deque(maxlen=5)
-    result = run_tool([require_tool('ncmdump'), '-o', str(folder), str(source)], log.append, control=control)
-    files = [file for file in folder.iterdir() if file.suffix.lower() in ('.mp3', '.flac')
-             and file.is_file() and file.stat().st_size]
-    if result or len(files) != 1:
-        raise RuntimeError('未能读取此 NCM 文件。' + (' · ' + ' · '.join(log) if log else ''))
-    original = files[0]
-    if options.target == FORMATS['ncm'][0] or original.suffix.lower() == '.' + options.extension:
-        return original
-    converted = folder / f'converted.{options.extension}'
-    convert_audio(original, converted, options, probe(original, control), progress, control)
-    return converted
-
-
 def image_frame(frame, options):
     with ImageOps.exif_transpose(frame) as oriented:
         result = oriented.convert('RGBA')
@@ -453,16 +438,13 @@ def convert_one(source, folder, options, progress, log, control=None):
     folder.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix='.tuyingbox-', dir=folder) as directory:
         work = Path(directory)
-        if options.mode == 'ncm':
-            target = convert_ncm(source, work, options, progress, control)
+        target = work / ('output.' + options.extension)
+        if options.mode == 'image':
+            convert_image(source, target, options, progress)
+        elif options.mode in ('video', 'speed', 'subtitle'):
+            convert_video(source, target, options, probe(source, control), progress, log, control)
         else:
-            target = work / ('output.' + options.extension)
-            if options.mode == 'image':
-                convert_image(source, target, options, progress)
-            elif options.mode in ('video', 'speed', 'subtitle'):
-                convert_video(source, target, options, probe(source, control), progress, log, control)
-            else:
-                convert_audio(source, target, options, probe(source, control), progress, control)
+            convert_audio(source, target, options, probe(source, control), progress, control)
         if control is not None:
             control.check()
         name = source.stem

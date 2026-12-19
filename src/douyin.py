@@ -368,6 +368,12 @@ def fetch_rendered_data(session, url, aweme_id, reader, log, *, video=False):
     options += [{'channel': 'msedge'}, {'channel': 'chrome'}]
     with sync_playwright() as playwright:
         for option in options:
+            if session.control:
+                session.control.check()
+            if session.proxy == 'direct':
+                option['args'] = ['--no-proxy-server']
+            elif session.proxy:
+                option['proxy'] = {'server': session.proxy}
             try:
                 browser = playwright.chromium.launch(**option, headless=True, timeout=10_000)
             except BrowserError:
@@ -439,6 +445,8 @@ def download_image(session, urls, folder, stem, referer):
                 with output_file(target, overwrite=target.is_file()) as temporary:
                     with temporary.open('wb') as file:
                         for chunk in response.iter_content(256 * 1024):
+                            if session.control:
+                                session.control.check()
                             file.write(chunk)
                     if not temporary.stat().st_size:
                         raise ValueError('空图片')
@@ -448,9 +456,28 @@ def download_image(session, urls, folder, stem, referer):
     raise RuntimeError('原图候选地址均无法下载。')
 
 
+class _Session(requests.Session):
+    def __init__(self, control, proxy, timeout):
+        super().__init__()
+        self.control = control
+        self.proxy = proxy
+        self.timeout = timeout
+        if proxy:
+            self.trust_env = False
+            if proxy != 'direct':
+                self.proxies.update(http=proxy, https=proxy)
+
+    def request(self, method, url, **kwargs):
+        if self.control:
+            self.control.check()
+        if self.timeout:
+            kwargs['timeout'] = self.timeout
+        return super().request(method, url, **kwargs)
+
+
 @contextmanager
-def douyin_session(cookie):
-    with requests.Session() as session:
+def douyin_session(cookie, *, control=None, proxy='', timeout=None):
+    with _Session(control, proxy, timeout) as session:
         session.headers.update({'User-Agent': DESKTOP_UA, 'Accept-Language': 'zh-CN,zh;q=0.9',
                                 'Referer': 'https://www.douyin.com/'})
         if cookie:
@@ -477,9 +504,9 @@ def resolve_post(session, url):
     return aweme_id, final_url
 
 
-def download_note(raw, destination, cookie, log):
+def download_note(raw, destination, cookie, log, *, control=None, proxy='', timeout=None, progress=None):
     url, _ = site_url(raw, ('douyin',))
-    with douyin_session(cookie) as session:
+    with douyin_session(cookie, control=control, proxy=proxy, timeout=timeout) as session:
         aweme_id, final_url = resolve_post(session, url)
         note_url = f'https://www.douyin.com/note/{aweme_id}'
         pages = tuple(dict.fromkeys((final_url, note_url,
@@ -495,6 +522,8 @@ def download_note(raw, destination, cookie, log):
         folder.mkdir(parents=True, exist_ok=True)
         saved = skipped = failed = 0
         for index, urls in enumerate(candidates, 1):
+            if control:
+                control.check()
             try:
                 path, created = download_image(session, urls, folder, f'{aweme_id}_{index:02d}', referer)
                 saved += int(created)
@@ -503,6 +532,8 @@ def download_note(raw, destination, cookie, log):
             except RuntimeError as exc:
                 log(f'第 {index} 张 · {exc}')
                 failed += 1
+            if progress:
+                progress(index * 100 / len(candidates), f'{index} / {len(candidates)} 张')
         summary = f'保存 {saved} 张，已存在 {skipped} 张。目录 {folder}'
         if failed:
             raise RuntimeError(f'{failed} 张下载失败。{summary}')
@@ -533,9 +564,9 @@ def video_data(objects, aweme_id):
     return list(dict.fromkeys(candidates))
 
 
-def download_video_from_page(url, destination, cookie, ffmpeg, log):
+def download_video_from_page(url, destination, cookie, ffmpeg, log, *, control=None, proxy='', timeout=None):
     log('yt-dlp 未能获取抖音视频，改用网页播放器。')
-    with douyin_session(cookie) as session:
+    with douyin_session(cookie, control=control, proxy=proxy, timeout=timeout) as session:
         aweme_id, final_url = resolve_post(session, url)
         target = destination / f'抖音 [{aweme_id}].mp4'
         if target.is_file() and target.stat().st_size > 0:
@@ -550,6 +581,8 @@ def download_video_from_page(url, destination, cookie, ffmpeg, log):
                 candidates, referer = fetch_rendered_data(session, webpage, aweme_id, video_data, log, video=True)
             except BrowserError as exc:
                 raise RuntimeError('无法读取抖音浏览器播放数据。') from exc
+    if proxy and not proxy.startswith('http://') and proxy != 'direct':
+        raise RuntimeError('抖音网页播放器的媒体下载仅支持 HTTP 代理或直连，已停止该次请求。')
     for candidate in list(dict.fromkeys(candidates))[:5]:
         try:
             with output_file(target, overwrite=target.is_file()) as temporary:
@@ -557,7 +590,10 @@ def download_video_from_page(url, destination, cookie, ffmpeg, log):
                         '-rw_timeout', '12000000', '-protocol_whitelist', 'http,https,tcp,tls,crypto',
                         '-user_agent', DESKTOP_UA, '-referer', referer, '-i', candidate,
                         '-map', '0:v:0', '-map', '0:a:0?', '-c', 'copy', '-movflags', '+faststart', str(temporary)]
-                if run_tool(args, log):
+                if proxy:
+                    index = args.index('-i')
+                    args[index:index] = ['-http_proxy', '' if proxy == 'direct' else proxy]
+                if run_tool(args, log, control=control):
                     raise RuntimeError('网页媒体无法合并为 MP4。')
         except RuntimeError:
             continue

@@ -211,7 +211,7 @@ def build_video_command(url, site, destination, ffmpeg, ytdlp, deno, cookie, pla
     return args + ['--', url]
 
 
-def download_bilibili(args, log):
+def download_bilibili(args, log, *, control=None):
     media_blocked = False
 
     def report(line):
@@ -221,10 +221,11 @@ def download_bilibili(args, log):
             media_blocked = True
         log(line)
 
-    status = run_tool(args, report)
+    kwargs = {'control': control} if control is not None else {}
+    status = run_tool(args, report, **kwargs)
     if status and media_blocked:
         log('哔哩哔哩媒体请求被拒绝，改用 HTTP 分段下载重试。')
-        return run_tool([*args[:-2], '--http-chunk-size', '512K', *args[-2:]], log)
+        return run_tool([*args[:-2], '--http-chunk-size', '512K', *args[-2:]], log, **kwargs)
     return status
 
 
@@ -292,11 +293,12 @@ def start_date(raw):
 
 def gallery_command():
     if getattr(sys, 'frozen', False):
-        return [str(app_directory() / 'gallery-worker.exe'), '--gallery-worker']
+        return [sys.executable, '--gallery-worker']
     return [sys.executable, '-m', 'gallery_dl']
 
 
-def download_gallery(site, raw, destination, cookie, since, limit, log, *, videos_only=False):
+def download_gallery(site, raw, destination, cookie, since, limit, log, *, videos_only=False,
+                     control=None, extra_args=()):
     args = gallery_command() + ['--config-ignore', '--windows-filenames', '-o', 'cache.file=:memory:']
     if site == 'twitter':
         url, account = twitter_target(raw)
@@ -323,7 +325,8 @@ def download_gallery(site, raw, destination, cookie, since, limit, log, *, video
     with private_cookie_copy(cookie) as copy:
         if copy:
             args += ['--cookies', str(copy)]
-        status = run_tool(args + ['--', url], log)
+        kwargs = {'control': control} if control is not None else {}
+        status = run_tool(args + list(extra_args) + ['--', url], log, **kwargs)
     if status:
         if site == 'instagram' and not cookie:
             raise RuntimeError('Instagram 下载失败。若日志提示 401 或要求登录，请在设置中选择 Instagram Cookies。')

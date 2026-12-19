@@ -18,3 +18,13 @@ settings.json
 Download/
 Downloads/
 *_browser_profile/
+
+web/node_modules/
+web/dist/
+*.pem
+*.key
+*.pfx
+history.json
+Sessions/
+LoginView/
+.taste-skill/
