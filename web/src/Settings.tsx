@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check, ChevronRight, FolderOpen, LockKeyhole, LogIn, RefreshCw, Trash2, X } from 'lucide-react'
 import { api, errorText, sites, size } from './bridge'
 import { GlassButton } from './glass/glass-button'
-const sections = ['常规', '外观', '下载', 'Cookies', '转换', '网络', '更新', '日志', '关于']
+const sections = ['常规', '外观', '下载', 'Cookies', '编辑', '网络', '更新', '日志', '关于']
 const themeColors = {
   '#066957': '松绿',
   '#1853a1': '海蓝',
@@ -436,10 +436,11 @@ export default function Settings({
               {
                 video: '视频格式转换',
                 speed: '视频变速',
-                subtitle: '压制 ASS 字幕',
+                subtitle: '字幕处理',
                 extract: '提取视频音频',
                 audio: '音频格式转换',
                 image: '图片格式转换',
+                collage: '拼图',
               },
               'convert',
             )}
@@ -450,7 +451,7 @@ export default function Settings({
               { 标准: '标准', '高画质 / 高音质': '高画质 / 高音质', 小体积: '小体积' },
               'convert',
             )}
-            {folder('转换输出目录', 'output', 'convert')}
+            {folder('编辑输出目录', 'output', 'convert')}
             {choice(
               'PDF 默认分辨率',
               'pdfDpi',

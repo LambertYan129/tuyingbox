@@ -11,7 +11,7 @@ using Microsoft.Win32;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly:System.Reflection.AssemblyVersion("1.2.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.3.0.0")]
 [assembly:System.Reflection.AssemblyProduct("图影盒")]
 [assembly:System.Reflection.AssemblyTitle("图影盒")]
 
@@ -24,11 +24,18 @@ sealed class Desktop : Form {
     readonly HashSet<string> active=new HashSet<string>();
     Process host;
     SiteLogin login;
-    bool quit, closing, minimize, notice, sound;
+    bool quit, closing, minimize, notice, sound, failing;
+    readonly Timer bootTimer=new Timer { Interval=20000 };
+    readonly Label splash=new Label { Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter,
+        BackColor=Color.FromArgb(229,242,237),ForeColor=Color.FromArgb(15,88,73),
+        Font=new Font("Microsoft YaHei UI",12), Text="图影盒   ·   正在准备工作区…" };
     StreamWriter writer;
     string data;
     Desktop() {
-        Text="图影盒 v1.2.0";
+        data=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TuYingBox");
+        // Start the WebView runtime during form setup, before the first paint.
+        var preparing=PrepareWeb();
+        Text="图影盒 v1.3.0";
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition=FormStartPosition.CenterScreen;
         AutoScaleMode=AutoScaleMode.Dpi;
@@ -36,6 +43,9 @@ sealed class Desktop : Form {
         ClientSize=new Size(1130,760);
         MinimumSize=new Size(700,500);
         Controls.Add(view);
+        Controls.Add(splash);
+        splash.BringToFront();
+        bootTimer.Tick+=delegate{ Fail("初始化超过 20 秒。请检查媒体服务和 WebView2 是否可用。"); };
         tray.Icon=Icon; tray.Text=Text;
         tray.DoubleClick+=delegate { Restore(); };
         tray.BalloonTipClicked+=delegate { Restore(); };
@@ -52,9 +62,10 @@ sealed class Desktop : Form {
                 Width=Math.Min((int)(1110*factor),area.Width-12);
                 Height=Math.Min((int)(812*factor),area.Height-16);
                 CenterToScreen();
-                data=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TuYingBox");
-                Directory.CreateDirectory(data);
-                var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(data,"WebView"));
+                bootTimer.Start();
+                StartBackend();
+                var env=await preparing;
+                if(closing)return;
                 await view.EnsureCoreWebView2Async(env);
                 var web=view.CoreWebView2;
                 web.SetVirtualHostNameToFolderMapping("tuyingbox.local",Path.Combine(root,"web"),CoreWebView2HostResourceAccessKind.Deny);
@@ -69,12 +80,16 @@ sealed class Desktop : Form {
                 web.NewWindowRequested+=(o,e)=>{ e.Handled=true; };
                 web.PermissionRequested+=(o,e)=>{e.State=CoreWebView2PermissionState.Deny;};
                 web.WebMessageReceived+=Request;
-                StartBackend();
+                web.NavigationCompleted+=delegate(object o,CoreWebView2NavigationCompletedEventArgs e){
+                    if(closing)return;
+                    if(!e.IsSuccess){Fail("无法加载本地界面。"+e.WebErrorStatus);return;}
+                    splash.Hide();
+                };
                 if(File.Exists(Path.Combine(root,"installed.flag"))){
                     try{
                         using(var key=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\TuYingBox_is1",true)){
                             if(key!=null && String.Equals(root.TrimEnd('\\'),Convert.ToString(key.GetValue("InstallLocation")).TrimEnd('\\'),StringComparison.OrdinalIgnoreCase))
-                                key.SetValue("DisplayVersion","1.2.0");
+                                key.SetValue("DisplayVersion","1.3.0");
                         }
                     }catch(UnauthorizedAccessException){}
                 }
@@ -82,11 +97,16 @@ sealed class Desktop : Form {
             } catch(Exception e) { Fail("请检查运行文件是否完整，并安装 Microsoft Edge WebView2 运行时。\n"+e.Message); }
         };
     }
+    async System.Threading.Tasks.Task<CoreWebView2Environment> PrepareWeb(){
+        Directory.CreateDirectory(data);
+        return await CoreWebView2Environment.CreateAsync(null,Path.Combine(data,"WebView"));
+    }
     void Fail(string reason) {
-        if(closing)return;
-        Restore();
-        MessageBox.Show(this,reason,Text,MessageBoxButtons.OK,MessageBoxIcon.Error);
-        quit=true;Close();
+        if(closing || failing)return;
+        failing=true; bootTimer.Stop(); Restore();
+        bool retry=MessageBox.Show(this,reason+"\n\n重试将重新打开图影盒，取消将退出。",Text,MessageBoxButtons.RetryCancel,MessageBoxIcon.Error)==DialogResult.Retry;
+        quit=true; Close();
+        if(retry && closing)Process.Start(Application.ExecutablePath);
     }
     void Restore(){Show(); WindowState=FormWindowState.Normal; Activate(); view.Focus();}
     void StartBackend(){
@@ -150,6 +170,11 @@ sealed class Desktop : Form {
             id=msg["id"];
             var p=(Dictionary<string,object>)msg["payload"];
             switch(method){
+                case "ready":bootTimer.Stop();splash.Hide();Reply(id,true);break;
+                case "restartApp":case "exitApp":
+                    quit=true;Close();
+                    if(method=="restartApp" && closing)Process.Start(Application.ExecutablePath);
+                    break;
                 case "pick": Reply(id,Pick(Value(p,"kind"),Value(p,"filter")));break;
                 case "clipboard":Reply(id,Clipboard.GetText());break;
                 case "copyDetails":
@@ -194,7 +219,7 @@ sealed class Desktop : Form {
             {"images","图片|*.jpg;*.jpeg;*.png;*.webp;*.avif;*.bmp;*.gif;*.ico;*.tif;*.tiff"},
             {"video","视频|*.mp4;*.mkv;*.mov;*.webm;*.avi;*.m4v;*.ts;*.mts;*.m2ts;*.wmv;*.flv;*.mpg;*.mpeg;*.3gp;*.ogv"},
             {"audio","音频|*.mp3;*.m4a;*.aac;*.flac;*.wav;*.ogg;*.opus;*.wma;*.aiff;*.aif;*.alac;*.m4b;*.mka"},
-            {"pdf","PDF 文档|*.pdf"},{"ass","字幕|*.ass"},{"png","PNG 图片|*.png"},
+            {"pdf","PDF 文档|*.pdf"},{"ass","字幕|*.ass"},{"subtitle","外挂字幕|*.ass;*.ssa;*.srt;*.vtt;*.sup;*.idx;*.sub;*.mks"},{"png","PNG 图片|*.png"},
             {"txt","文本|*.txt"},{"json","设置|*.json"},{"zip","图影盒更新包|*.zip"}
         };
         using(FileDialog dialog=kind=="save"?(FileDialog)new SaveFileDialog():new OpenFileDialog{Multiselect=kind=="files"}){
@@ -212,7 +237,7 @@ sealed class Desktop : Form {
         if(active.Count>0 && MessageBox.Show(this,"当前有任务尚未完成，停止任务并退出？",Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){
             quit=false;e.Cancel=true;return;
         }
-        closing=true;tray.Visible=false;tray.Dispose();
+        closing=true;bootTimer.Stop();bootTimer.Dispose();tray.Visible=false;tray.Dispose();
         try{
             if(host!=null && !host.HasExited){
                 writer.WriteLine("{\"method\":\"shutdown\"}");writer.Close();

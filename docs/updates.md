@@ -1,6 +1,6 @@
 # 在线更新与本地升级
 
-图影盒的安装版和便携版共用同一个签名更新包。首次从 v1.1.x 安装 v1.2.0 时，请使用新版安装程序，或把新版 ZIP 解压到一个新目录。后续版本才可由 v1.2.0 检查并升级。
+图影盒的安装版和便携版共用同一个签名更新包。首次从 v1.1.x 安装 v1.3.0 时，请使用新版安装程序，或把新版 ZIP 解压到一个新目录。从 v1.2.0 开始，可以在「设置 → 更新」中升级到更高版本。
 
 ## 用户操作
 
@@ -19,13 +19,13 @@
 1. 使用干净构建目录，包含 `图影盒.exe`、`media-core.exe`、`update-worker.exe`、工具和运行文件。构建目录里不得包含个人设置、历史、日志或发布私钥。
 2. 在项目根目录用下面的命令生成 ZIP 和清单。将 `$app` 指向应用根目录，将 `$out` 指向独立输出目录。把 `$key` 指向与客户端内置公钥相配的 Ed25519 PEM 私钥。
 3. 脚本将 `update-manifest.json` 写回应用根目录，再用同一目录[构建安装程序](installer.md)。生成后不要修改包内文件或重新压缩 ZIP，否则清单的区段偏移会失效。
-4. 用与版本号对应的 GitHub 标签，例如 `v1.2.0`。一起上传安装 EXE、`tuyingbox-v1.2.0-windows-x64.zip`、`.zip.sha256` 和 `tuyingbox-v1.2.0-update.json`。保持附件原名。
+4. 用与版本号对应的 GitHub 标签，例如 `v1.3.0`。一起上传安装 EXE、`tuyingbox-v1.3.0-windows-x64.zip`、安装版和便携版对应的两份 `.sha256` 和 `tuyingbox-v1.3.0-update.json`。保持附件原名。
 5. 用上一版分别测试联网更新、离线升级和独立组件。不要把私钥、缓存目录或个人设置提交到仓库。对发布私钥另作离线备份。私钥遗失后，旧程序无法信任新的签名。
 
 ```powershell
 python -m PyInstaller --noconfirm --onefile --noconsole --name update-worker --icon (Resolve-Path 'assets/app.ico').Path --workpath .build/uw --specpath .build --distpath .build/workers src/update_worker.py
 Copy-Item -LiteralPath .build/workers/update-worker.exe -Destination $app
-python scripts/build_updates.py --root $app --version 1.2.0 --out $out --key $key
+python scripts/build_updates.py --root $app --version 1.3.0 --out $out --key $key
 ```
 
 更新清单的签名与 Windows 可执行文件的 Authenticode 签名是两项独立机制。首次安装请从作者的正式发布页获取文件。

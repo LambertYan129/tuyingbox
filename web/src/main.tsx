@@ -1,10 +1,11 @@
-import React, { useEffect, useState, useRef } from 'react'
+import React, { lazy, Suspense, useEffect, useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Images,
   Video,
   PanelsTopLeft,
-  ArrowLeftRight,
+  AudioLines,
+  Clapperboard,
   FileImage,
   ListChecks,
   History,
@@ -18,19 +19,20 @@ import {
   Cookie,
   PanelLeft,
 } from 'lucide-react'
-import { GlassLens } from './glass/glass-lens'
-import { GlassButton } from './glass/glass-button'
+const GlassLens = lazy(() => import('./glass/glass-lens').then(m => ({ default: m.GlassLens })))
+const GlassButton = lazy(() => import('./glass/glass-button'))
 import { api, active, errorText, size } from './bridge'
 import { MediaPages } from './MediaPages'
-import Settings from './Settings'
-import Queue from './Queue'
+const Settings = lazy(() => import('./Settings'))
+const Queue = lazy(() => import('./Queue'))
 import './style.css'
 
 const menu = [
   ['images', '下载图片', Images],
   ['videos', '下载视频', Video],
-  ['collage', '编辑图片', PanelsTopLeft],
-  ['convert', '格式转换', ArrowLeftRight],
+  ['imageEdit', '图片编辑', PanelsTopLeft],
+  ['audioEdit', '音频编辑', AudioLines],
+  ['videoEdit', '视频编辑', Clapperboard],
   ['pdf', 'PDF 转 PNG', FileImage],
   ['queue', '任务中心', ListChecks],
   ['history', '下载历史', History],
@@ -46,6 +48,7 @@ function App() {
   const [init, loaded] = useState<any>(),
     [s, replace] = useState<any>(),
     [fatal, fail] = useState('')
+  const [painted, setPainted] = useState(false)
   const [page, navigate] = useState('videos'),
     [tab, setTab] = useState(0),
     [dark, sys] = useState(match.matches)
@@ -175,7 +178,8 @@ function App() {
         const st = result.settings
         replace(st)
         loaded(result)
-        records(result.history)
+        records(result.history || [])
+        api('ready').catch(() => {})
         if (result.result) notify(result.result)
         lines.push(...result.logs)
         newLog = true
@@ -190,6 +194,15 @@ function App() {
       match.removeEventListener('change', scheme)
     }
   }, [])
+  useEffect(() => {
+    if (!init) return
+    const warm = window.setTimeout(() => setPainted(true), 360)
+    let active = true
+    const historyTimer = window.setTimeout(() => {
+      api('history').then(h => { if (active) records(h) }).catch(error)
+    }, 80)
+    return () => { active = false; clearTimeout(warm); clearTimeout(historyTimer) }
+  }, [init])
   useEffect(() => {
     if (s) api('hostPrefs', { tray: s.tray, notice: s.notice, sound: s.sound }).catch(error)
   }, [s?.tray, s?.notice, s?.sound])
@@ -221,7 +234,12 @@ function App() {
     return (
       <div className="boot">
         <img src="/app.png" />
-        {fatal || '正在打开图影盒…'}
+        {fatal ? <>
+          <strong>初始化失败</strong><span>{fatal}</span>
+          <div className="inline">
+            <button onClick={() => api('restartApp')}>重试</button>
+            <button onClick={() => api('exitApp')}>退出</button>
+          </div></> : '正在连接媒体服务…'}
       </div>
     )
   const top = s.nav === 'top'
@@ -246,10 +264,11 @@ function App() {
           aria-orientation={top ? 'horizontal' : 'vertical'}
           data-glass-host=""
         >
-          {!s.lite && s.animations && <GlassLens value={page} orientation={top ? 'horizontal' : 'vertical'} />}
+          {painted && !s.lite && s.animations && <Suspense fallback={null}><GlassLens value={page} orientation={top ? 'horizontal' : 'vertical'} /></Suspense>}
           {menu.map(([key, title, Icon], idx) => (
             <button
               role="tab"
+              aria-label={title}
               aria-selected={key === page}
               key={key}
               title={title}
@@ -295,12 +314,13 @@ function App() {
                 </button>
               )}
               {['videos', 'images'].includes(page) &&
-                (s.lite || !s.animations ? (
+                (!painted || s.lite || !s.animations ? (
                   <button onClick={() => goto('settings', 3)}>
                     <Cookie size={16} />
                     Cookies 设置
                   </button>
                 ) : (
+                  <Suspense fallback={<button onClick={() => goto('settings', 3)}><Cookie size={16}/>Cookies 设置</button>}>
                   <GlassButton
                     size="sm"
                     className="cookie-btn"
@@ -308,7 +328,7 @@ function App() {
                     onClick={() => goto('settings', 3)}
                   >
                     Cookies 设置
-                  </GlassButton>
+                  </GlassButton></Suspense>
                 ))}
               <button
                 title={top ? '切换到左侧导航' : '切换到顶部导航'}
@@ -320,7 +340,8 @@ function App() {
               </button>
             </div>
           </header>
-          <MediaPages page={page} api={api} settings={s} notify={notify} />
+          <MediaPages page={page} api={api} settings={s} notify={notify} onPresets={(editPresets) => patch({editPresets})} />
+          <Suspense fallback={<p role="status">正在加载…</p>}>
           {page === 'queue' && <Queue tasks={tasks} notify={notify} openCookies={() => goto('settings', 3)} />}
           {page === 'history' && (
             <Queue
@@ -344,6 +365,7 @@ function App() {
               installed={init.installed}
             />
           )}
+          </Suspense>
         </main>
         <footer className="glass">
           <button aria-expanded={panel} className="log-toggle" onClick={() => expand(!panel)}>

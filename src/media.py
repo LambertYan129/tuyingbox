@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 from time import monotonic
 from urllib.parse import unquote, urlsplit
 
-from PIL import Image, ImageOps
+
 
 
 SITES = {
@@ -349,6 +349,7 @@ def output_file(target, overwrite=False):
 
 
 def collage_layout(sources, horizontal):
+    from PIL import Image
     sizes = []
     for source in sources:
         with Image.open(source) as image:
@@ -368,6 +369,7 @@ def collage_layout(sources, horizontal):
 
 def render_collage(sources, horizontal, sizes, canvas_size, scale=1, log=None):
     width, height = (max(1, round(length * scale)) for length in canvas_size)
+    from PIL import Image, ImageOps
     canvas = Image.new('RGBA', (width, height), 'white')
     axis = 0 if horizontal else 1
     axis_scale = canvas.size[axis] / canvas_size[axis]

@@ -12,14 +12,11 @@ import sys
 import threading
 import time
 
-from PIL import Image, ImageOps
-import conversion
-import downloads
 from jobs import Jobs, DEFAULTS, clean, read, save
 import media
 import updates
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 
 def png(image):
@@ -29,6 +26,7 @@ def png(image):
 
 
 def scan(paths, mode, stop, log):
+    import conversion
     if mode == "collage":
         mode = "image"
     if mode not in conversion.DIRECTORY_MODES:
@@ -53,6 +51,9 @@ class Service:
         self.send = send
         self.updater = updates.Updater(root, VERSION)
         self.scan_control = media.ToolControl()
+        self.preview_lock = threading.Lock()
+        self.preview_id = None
+        self.preview_control = media.ToolControl()
         self.up_lock = threading.Lock()
         self.cancel = threading.Event()
         self.install_on_exit = False
@@ -68,11 +69,14 @@ class Service:
                     settings=s,
                     version=VERSION,
                     logs=list(j.logs),
-                    history=j.history.copy(),
+                    history=[],
                     tasks=list(j.tasks.values()),
                     result=self.last_result,
                     installed=(u.root / "installed.flag").exists(),
                 )
+        if name == "history":
+            with j.lock:
+                return j.history.copy()
         if name == "settings":
             return j.configure(p)
         if name == "reset":
@@ -111,6 +115,8 @@ class Service:
                     if k not in ("startup", "proxy", "lastCheck", "skipped", "later")
                 }
             )
+        if name in ("cookies", "network"):
+            import downloads
         if name == "cookies":
             return {site: downloads.cookie_status(site, s["cookies"].get(site, "")) for site in media.SITES}
         if name == "network":
@@ -140,11 +146,32 @@ class Service:
             )
             return dict(url=png(img), width=w, height=h)
         if name == "thumbnail":
+            from PIL import Image, ImageOps
             with Image.open(media.clean_path(p["path"])) as source:
                 source.thumbnail((200, 200))
                 return png(ImageOps.exif_transpose(source).convert("RGBA"))
         if name == "probe":
-            return conversion.probe(media.clean_path(p["path"]))
+            from editor_tasks import probe
+            return probe(media.clean_path(p["path"]))
+        if name == "encoders":
+            from encoders import detect
+            return detect()
+        if name == "subtitleList":
+            from editor_tasks import subtitle_list
+            return subtitle_list(p)
+        if name == "cancelPreview":
+            with self.preview_lock:
+                if self.preview_id == p["key"]:
+                    self.preview_control.cancel()
+            return True
+        if name == "subtitlePreview":
+            import subtitles
+            with self.preview_lock:
+                self.preview_control.cancel()
+                self.preview_id = p.get("key")
+                self.preview_control = ctl = media.ToolControl()
+            image = subtitles.preview(media.clean_path(p["path"]), p["options"], float(p["time"]), ctl)
+            return "data:image/png;base64," + base64.b64encode(image).decode("ascii")
         if name == "submit":
             return j.submit(p)
         if name == "action":
@@ -278,6 +305,7 @@ def main():
                 pool.submit(handle, msg)
         service.cancel.set()
         service.scan_control.cancel()
+        service.preview_control.cancel()
         service.jobs.shutdown()
         deadline = time.monotonic() + 3
         while service.jobs.controls and time.monotonic() < deadline:

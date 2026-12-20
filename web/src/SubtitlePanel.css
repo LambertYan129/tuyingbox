@@ -1,0 +1,42 @@
+.subs {
+  display:grid; gap:14px; grid-template-columns:minmax(0,1fr);
+  border-block:1px solid var(--line); padding-block:18px; min-width:0;
+  container-type:inline-size;
+}
+.subs :is(p,figure) {margin:0}
+.subs label {cursor:pointer; min-width:0}
+.sub-line,.sub-track,.sub-track label,.sub-keep {display:flex; align-items:center; gap:10px}
+.sub-line {flex-wrap:wrap; align-items:end}
+.sub-line > label, .sub-rule label {display:grid;gap:5px}
+.sub-line > span,.sub-hint,.sub-track>span,.subs small {font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.sub-line > span {align-self:center; max-width:100%;padding-top:4px}
+.sub-line > label+span{align-self:end;padding-bottom:9px}
+.sub-path{flex:1 1 245px}
+.sub-path select{text-overflow:ellipsis}
+.sub-fold {min-width:0}
+.sub-fold summary{cursor:pointer;color:var(--accent);font-weight:600;width:fit-content}
+.sub-fold[open] summary{padding-bottom:4px}
+.sub-fold > div{margin-top:12px}
+.sub-rule{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:10px}
+.sub-tracks {background:var(--field);border:1px solid var(--line);border-radius:14px;overflow:auto;max-height:320px;overscroll-behavior:contain}
+.sub-track {flex-wrap:wrap;min-height:60px;padding:9px 14px}
+.sub-track + .sub-track{border-top:1px solid var(--line)}
+.sub-track[data-selected=true]{background:var(--tint)}
+.sub-track label:first-child{flex:1 1 165px}
+.sub-track input[type=radio],.sub-track input[type=checkbox],.sub-keep input {width:17px;min-height:17px;height:17px;flex:none;margin:0;accent-color:var(--action)}
+.sub-track label > span {min-width:0;display:grid;gap:2px}
+.sub-track b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub-track small{font-size:12px}
+.sub-offset {gap:6px;font-size:13px}
+.mp-root .subs .sub-offset input[type=number]{width:90px;min-height:32px;padding:4px 7px}
+.sub-time{width:126px}
+.subs figure {position:relative;text-align:center}
+.subs figure img {max-width:100%;max-height:72vh;border-radius:10px;vertical-align:top}
+.subs figure button {position:absolute;right:7px;top:7px}
+.subs [role=alert] {font-weight:600;overflow-wrap:anywhere}
+@container(max-width:500px) {
+  .sub-track label:first-child{flex-basis:100%}
+  .sub-track {justify-content:space-between}
+  .sub-line > label {max-width:100%}
+  .sub-line .sub-path {flex-basis:100%}
+}

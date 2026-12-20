@@ -11,11 +11,8 @@ import uuid
 from collections import deque
 from pathlib import Path
 
-import conversion
 from diagnostics import clean, failure
-import downloads
 import media
-import pdf_export
 
 DEFAULTS = dict(
     output=r"%USERPROFILE%\Downloads\图影盒",
@@ -33,6 +30,7 @@ DEFAULTS = dict(
         playlist=False,
     ),
     convert=dict(mode="video", target="MP4", quality="标准", output=""),
+    editPresets=[],
     pdfDpi=600,
     template="{标题} [{ID}]",
     bySite=False,
@@ -91,6 +89,10 @@ def validated(values):
             continue
         if key == "cookies":
             result[key] = {k: v for k, v in value.items() if k in media.SITES and isinstance(v, str) and v}
+        elif key == "editPresets":
+            result[key] = [x for x in value if isinstance(x, dict)
+                           and all(isinstance(x.get(k), str) for k in ("page", "name", "id"))
+                           and isinstance(x.get("options"), dict)]
         elif isinstance(value, dict):
             result[key].update(
                 {k: v for k, v in value.items() if k in result[key] and isinstance(v, type(result[key][k]))}
@@ -110,6 +112,12 @@ def validated(values):
         result["accent"] = DEFAULTS["accent"]
     if not result["output"].strip():
         result["output"] = DEFAULTS["output"]
+    if result["last"] == "collage":
+        result["last"] = "imageEdit"
+        result["convert"]["mode"] = "collage"
+    elif result["last"] == "convert":
+        result["last"] = {"image":"imageEdit","audio":"audioEdit","extract":"audioEdit"}.get(
+            result["convert"]["mode"], "videoEdit")
     return result
 
 
@@ -118,10 +126,17 @@ class Jobs:
         self.folder, self.send = folder, send
         self.lock = threading.RLock()
         self.settings = validated(read(folder / "settings.json", {}))
-        self.history = read(folder / "history.json", [])[:500]
+        self._history = None
         self.logs = deque(maxlen=800)
         self.tasks, self.controls, self.payloads = {}, {}, {}
         self.closing = False
+
+    @property
+    def history(self):
+        with self.lock:
+            if self._history is None:
+                self._history = read(self.folder / "history.json", [])[:500]
+            return self._history
 
     def configure(self, patch):
         with self.lock:
@@ -151,6 +166,9 @@ class Jobs:
                 dict(data, raw=x)
                 for x in dict.fromkeys(x.strip() for x in data["raw"].splitlines() if x.strip())
             ]
+        elif kind == "edit":
+            from editor_tasks import split_tasks
+            items = split_tasks(data)
         elif kind == "convert":
             items = [dict(data, paths=[x]) for x in dict.fromkeys(data["paths"])]
         elif kind in ("images", "pdf", "collage"):
@@ -178,6 +196,13 @@ class Jobs:
                     title = f"拼图 · {len(payload['paths'])} 张"
                 else:
                     title = Path(payload["source"] if kind == "pdf" else payload["paths"][0]).name
+                if kind == "edit":
+                    opts = payload["options"]
+                    label = {"image":"图片","audio":"音频","extract":"提取音轨","speed":"变速",
+                             "subtitle":"字幕","video":"视频"}[opts["mode"]]
+                    if opts.get("merge"):
+                        label += f"合并 · {len(payload['paths'])} 个文件"
+                    title = f"{label} · {title}"
                 task = dict(
                     id=key,
                     kind=kind,
@@ -212,6 +237,7 @@ class Jobs:
                 if slots <= 0:
                     continue
                 slots -= 1
+                import downloads
                 control = downloads.DownloadControl()
             else:
                 if local:
@@ -282,6 +308,7 @@ class Jobs:
             raw = data.get("output", "").strip()
             dest = media.clean_path(raw) if raw else None
             if kind in REMOTE:
+                import downloads
                 opts = {**settings["video"], **data.get("options", {})}
                 opts.update(
                     {
@@ -305,7 +332,13 @@ class Jobs:
                     actual = dest / media.SITES[task["site"]][0].replace(" / ", "_")
                     if actual.is_dir():
                         task["output"] = str(actual)
+            elif kind == "edit":
+                from editor_tasks import execute
+                targets = execute(data, dest, progress, log, control)
+                task["output"] = str(targets[0].parent)
+                result = "已保存 " + "、".join(t.name for t in targets)
             elif kind == "convert":
+                import conversion
                 source = media.clean_path(data["paths"][0])
                 args = data["options"].copy()
                 args["subtitle"] = media.clean_path(args["subtitle"]) if args.get("subtitle") else None
@@ -327,6 +360,7 @@ class Jobs:
                 source = media.clean_path(data["source"])
                 dest = dest or source.parent / (source.stem + "_PNG")
                 task["output"] = str(dest)
+                import pdf_export
                 result = pdf_export.export_pdf(
                     source, dest, int(data["dpi"]), data.get("pages", ""), progress, log, control
                 )

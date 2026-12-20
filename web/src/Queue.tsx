@@ -29,6 +29,7 @@ const kinds: Record<string, string> = {
   collage: '拼图',
   pdf: 'PDF 转 PNG',
   convert: '格式转换',
+  edit: '媒体编辑',
 }
 type Failure = { summary: string; hint: string; details: string }
 

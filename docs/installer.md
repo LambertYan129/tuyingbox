@@ -16,6 +16,6 @@ $out = (Resolve-Path -LiteralPath '你的安装包输出目录').Path
 & ISCC.exe "/DAppRoot=$app" "/DOutputRoot=$out" installer.iss
 ```
 
-输出文件为 `TuYingBox-Setup-v1.2.0.exe`。固定的 AppId 为 `TuYingBox`，后续版本保持一致。更新版本时同步修改 `installer.iss` 的 AppVer、启动器文件版本及应用内版本号。
+输出文件为 `TuYingBox-Setup-v1.3.0.exe`。固定的 AppId 为 `TuYingBox`，后续版本保持一致。更新版本时同步修改 `installer.iss` 的 AppVer、启动器文件版本及应用内版本号。
 
 简体中文语言文件 [ChineseSimplified.isl](https://github.com/jrsoftware/issrc/blob/main/Files/Languages/ChineseSimplified.isl) 来自 [Inno Setup 官方翻译列表](https://jrsoftware.org/inno-setup/translations)，文件内保留原维护者信息。

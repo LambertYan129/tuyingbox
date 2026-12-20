@@ -10,7 +10,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 $env:PYTHONUTF8='1'
-$version='1.2.0'
+$version='1.3.0'
 Push-Location $PSScriptRoot
 try {
   $tools=(Resolve-Path -LiteralPath $ToolsDirectory).Path

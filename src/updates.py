@@ -14,9 +14,7 @@ import time
 import zipfile
 import zlib
 
-import requests
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
 
 
 PUBLIC_KEY = bytes.fromhex('7e63bc711a673ba093e226046618980a370a7cc6a93177e2245c1f7362fabfa7')
@@ -79,6 +77,8 @@ def target(root, name):
 
 def verify(raw, expected=None):
     """Only trust paths, lengths and offsets after authenticating the signed plan."""
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
     if len(raw) > LIMIT:
         raise UpdateError('更新清单过大。')
     try:
@@ -146,6 +146,7 @@ def different(root, plan, component='', cancel=None):
 
 
 def get(url, headers=None):
+    import requests
     resp = requests.get(url, headers={'Accept-Encoding': 'identity', **(headers or {})},
                         timeout=(8, 25), stream=True)
     try:
@@ -275,7 +276,7 @@ def full_payload(url, size, stage, rows, progress, cancel):
 
 
 class Updater:
-    def __init__(self, app_dir, version='1.2.0'):
+    def __init__(self, app_dir, version='1.3.0'):
         self.root = Path(app_dir).resolve()
         self.version = version.lstrip('v')
         version_tuple(self.version)
@@ -322,6 +323,7 @@ class Updater:
         return self.base
 
     def prepare(self, source='', component='', progress=None, cancel=None):
+        import requests
         progress = progress or (lambda *_: None)
         self.discard()
         progress(0, '读取更新信息')

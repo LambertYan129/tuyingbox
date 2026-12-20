@@ -92,7 +92,7 @@ def probe(source, control=None):
     if control is not None:
         control.check()
     with subprocess.Popen(
-        [require_tool('ffprobe'), '-v', 'error', '-show_format', '-show_streams', '-of', 'json', str(source)],
+        [require_tool('ffprobe'), '-v', 'error', '-show_format', '-show_streams', '-show_chapters', '-of', 'json', str(source)],
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         encoding='utf-8', errors='replace', creationflags=NO_WINDOW,
     ) as process, (control.watch(process) if control is not None else nullcontext()):

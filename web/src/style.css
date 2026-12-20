@@ -895,7 +895,7 @@ progress::-webkit-progress-value {
     display: none;
   }
 }
-@media (max-width: 730px) {
+@media (max-width: 765px) {
   .top .navlabel > span {
     display: none;
   }
@@ -943,7 +943,7 @@ progress::-webkit-progress-value {
     min-height: 88px;
   }
 }
-@media (max-width: 1060px) {
+@media (max-width: 1150px) {
   .top .navlabel > svg,
   .top .brand strong {
     display: none;
@@ -1041,3 +1041,28 @@ progress::-webkit-progress-value {
 
 :root[data-theme='dark'] .failed { color: #ffafa0; }
 :root[data-theme='dark'] .mp-root .mp-error { color: #ffa791; }
+
+/* Keep all nine destinations accessible at the smallest desktop size. */
+@media (max-height: 650px) {
+  .side nav {gap: 2px}
+  .side nav button {min-height: 34px; padding-block: 7px}
+  .side nav button:nth-last-child(3) {margin-top: 8px}
+  .side .brand {padding-block: 3px}
+}
+@media (max-width: 765px) {
+  .top .navlabel > span {display: none}
+  .top .navlabel > svg {display: block}
+  .top nav button {flex: 1; padding-inline: 3px}
+}
+
+/* CSS zoom scales the app independently of the WebView's media queries. */
+.top nav {container: primary-nav / inline-size}
+@container primary-nav (max-width: 940px) {
+  .top .navlabel > svg {display: none}
+  .top nav button {padding-inline: 6px}
+}
+@container primary-nav (max-width: 725px) {
+  .top .navlabel > span, .top .navlabel em {display: none}
+  .top .navlabel > svg {display: block}
+  .top nav button {min-width: 0; flex: 1; padding-inline: 2px}
+}

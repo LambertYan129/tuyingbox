@@ -75,7 +75,7 @@ def prepare(root, version, ref):
             f"维护者本地提交 {commit}\n"
             "1. 将「上传到 main」里面的内容按原有目录结构提交到 main，包含 .gitignore。网页上传不会删除旧文件。\n"
             "从 v1.1.x 迁移时，建议用 Git 同步删除旧版的 src/app.py、conversion_ui.py、display.py、launcher.py、pdf_ui.py。\n"
-            f"2. 创建 Release，选择 main 对应的 v{version} 标签。标题可用「图影盒 v{version} · Liquid Glass」。\n"
+            f"2. 创建 Release，选择 main 对应的 v{version} 标签。标题可用「图影盒 v{version} · 多轨字幕、三类编辑与启动提速」。\n"
             "3. 复制 Release发布说明.md 的内容。上传「上传到 Release」目录下全部五个文件，保留原始文件名。\n"
             "4. 确认 ZIP 和 update.json 属于同一次构建，再标为 Latest 并发布。不要上传 .build、个人设置和签名私钥。\n",
             encoding="utf-8-sig",
@@ -86,7 +86,7 @@ def prepare(root, version, ref):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", default="1.2.0")
+    parser.add_argument("--version", default="1.3.0")
     parser.add_argument("--ref", default="HEAD")
     parser.add_argument("--root", type=Path, help="便携版目录（可指定同版本号的独立修订目录）")
     args = parser.parse_args()
