@@ -4,7 +4,7 @@
 #ifndef OutputRoot
   #error "Pass /DOutputRoot=<absolute path to the release folder>"
 #endif
-#define AppVer "1.3.0"
+#define AppVer "1.3.1"
 #define AppExe "图影盒.exe"
 
 [Setup]

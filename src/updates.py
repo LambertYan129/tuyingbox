@@ -276,7 +276,7 @@ def full_payload(url, size, stage, rows, progress, cancel):
 
 
 class Updater:
-    def __init__(self, app_dir, version='1.3.0'):
+    def __init__(self, app_dir, version='1.3.1'):
         self.root = Path(app_dir).resolve()
         self.version = version.lstrip('v')
         version_tuple(self.version)

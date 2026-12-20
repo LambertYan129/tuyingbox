@@ -25,7 +25,7 @@ URL = f'https://www.instagram.com/stories/artist.name/{ITEM}/'
 VIDEO = 'https://s.cdninstagram.com/video.mp4?signature=not-for-logs'
 IMAGE = 'https://s.cdninstagram.com/photo.jpg'
 KEY = ('artist.name', ITEM)
-CHROME = ROOT / 'dist/v1.3.0/tools/chromium/chrome-headless-shell.exe'
+CHROME = ROOT / 'dist/v1.3.1/tools/chromium/chrome-headless-shell.exe'
 
 
 class StoryTests(unittest.TestCase):

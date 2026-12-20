@@ -11,7 +11,7 @@ using Microsoft.Win32;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly:System.Reflection.AssemblyVersion("1.3.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.3.1.0")]
 [assembly:System.Reflection.AssemblyProduct("图影盒")]
 [assembly:System.Reflection.AssemblyTitle("图影盒")]
 
@@ -35,7 +35,7 @@ sealed class Desktop : Form {
         data=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TuYingBox");
         // Start the WebView runtime during form setup, before the first paint.
         var preparing=PrepareWeb();
-        Text="图影盒 v1.3.0";
+        Text="图影盒 v1.3.1";
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition=FormStartPosition.CenterScreen;
         AutoScaleMode=AutoScaleMode.Dpi;
@@ -89,7 +89,7 @@ sealed class Desktop : Form {
                     try{
                         using(var key=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\TuYingBox_is1",true)){
                             if(key!=null && String.Equals(root.TrimEnd('\\'),Convert.ToString(key.GetValue("InstallLocation")).TrimEnd('\\'),StringComparison.OrdinalIgnoreCase))
-                                key.SetValue("DisplayVersion","1.3.0");
+                                key.SetValue("DisplayVersion","1.3.1");
                         }
                     }catch(UnauthorizedAccessException){}
                 }
@@ -175,7 +175,10 @@ sealed class Desktop : Form {
                     quit=true;Close();
                     if(method=="restartApp" && closing)Process.Start(Application.ExecutablePath);
                     break;
-                case "pick": Reply(id,Pick(Value(p,"kind"),Value(p,"filter")));break;
+                case "pick":
+                    // Leave the WebView2 callback before entering a modal message loop.
+                    BeginInvoke((Action)(()=>ShowPicker(id,Value(p,"kind"),Value(p,"filter"))));
+                    break;
                 case "clipboard":Reply(id,Clipboard.GetText());break;
                 case "copyDetails":
                     Clipboard.SetText(Value(p,"text"));
@@ -209,12 +212,18 @@ sealed class Desktop : Form {
             }
         }catch(Exception ex){Reply(id,null,ex.Message);}
     }
-    string[] Pick(string kind,string filter){
-        if(kind=="folder"){
-            using(var dialog=new FolderBrowserDialog{Description="选择文件夹",ShowNewFolderButton=true}){
-                return dialog.ShowDialog(this)==DialogResult.OK ? new[]{dialog.SelectedPath}:new string[0];
-            }
+    void ShowPicker(object id,string kind,string filter){
+        if(closing)return;
+        string[] paths;
+        try{
+            paths=kind=="folder" ? FolderPicker.Show(Handle) : PickFile(kind,filter);
+        }catch(Exception ex){
+            if(!closing)Reply(id,null,ex.Message);
+            return;
         }
+        if(!closing)Reply(id,paths);
+    }
+    string[] PickFile(string kind,string filter){
         var types=new Dictionary<string,string> {
             {"images","图片|*.jpg;*.jpeg;*.png;*.webp;*.avif;*.bmp;*.gif;*.ico;*.tif;*.tiff"},
             {"video","视频|*.mp4;*.mkv;*.mov;*.webm;*.avi;*.m4v;*.ts;*.mts;*.m2ts;*.wmv;*.flv;*.mpg;*.mpeg;*.3gp;*.ogv"},

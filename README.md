@@ -1,4 +1,4 @@
-# 图影盒 v1.3.0
+# 图影盒 v1.3.1
 
 适用于 Windows 10 / 11 x64 的媒体工具。下载图片和视频，处理多轨字幕、剪辑音视频、批量编辑图片并高清导出 PDF。
 
@@ -12,14 +12,14 @@
 
 | 文件 | 适用场景 |
 | --- | --- |
-| `TuYingBox-Setup-v1.3.0.exe` | 中文安装向导，支持选择目录、创建快捷方式和卸载 |
-| `tuyingbox-v1.3.0-windows-x64.zip` | 便携使用，完整解压后双击 `图影盒.exe`。也可作为后续同系列版本的离线更新包 |
+| `TuYingBox-Setup-v1.3.1.exe` | 中文安装向导，支持选择目录、创建快捷方式和卸载 |
+| `tuyingbox-v1.3.1-windows-x64.zip` | 便携使用，完整解压后双击 `图影盒.exe`。也可作为后续同系列版本的离线更新包 |
 
-系统需提供 [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download)。无需手动安装 Python 或配置 FFmpeg。程序默认下载到当前用户的 `Downloads\图影盒`，可以在设置中修改。
+系统需提供 [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download)。无需手动安装 Python 或配置 FFmpeg。程序默认下载到当前用户的 `Downloads\图影盒`，可以在设置中修改。选择目录时，可在窗口的地址栏直接粘贴路径并按回车，再点击「选择文件夹」。
 
-**从 v1.2.0 升级** 在「设置 → 更新」中检查正式版，或选择未经重新打包的便携 ZIP 离线安装。升级前请结束当前任务。旧版「格式转换」入口会按原来的默认任务转到相应编辑页。
+**从 v1.2.0 或 v1.3.0 升级** 在「设置 → 更新」中检查正式版，或选择未经重新打包的便携 ZIP 离线安装。升级前请结束当前任务。旧版「格式转换」入口会按原来的默认任务转到相应编辑页。
 
-**从 v1.1.x 升级** 请将安装版或便携版放到新目录，在「设置 → 常规 → 导入设置」选择旧版 settings.json。程序只读取已知字段，请确认原有 Cookies 文件路径仍可用。v1.3.0 不包含加密 NCM 解密转换。
+**从 v1.1.x 升级** 请将安装版或便携版放到新目录，在「设置 → 常规 → 导入设置」选择旧版 settings.json。程序只读取已知字段，请确认原有 Cookies 文件路径仍可用。v1.3.1 不包含加密 NCM 解密转换。
 
 ## 支持的网站
 
@@ -82,6 +82,6 @@ python -m unittest discover -s tests -v
 ./build-portable.ps1 -ToolsDirectory 'D:\TuYingBox-Tools'
 ```
 
-脚本默认在 `dist/v1.3.0` 创建本地便携程序，目标目录须为空且尚未创建。首次构建需联网获取前端依赖与许可。发布者还需要 Inno Setup 及独立管理的签名密钥，详见[维护者构建说明](docs/updates.md)。自建版本应使用自己的更新仓库和签名密钥。
+脚本默认在 `dist/v1.3.1` 创建本地便携程序，目标目录须为空且尚未创建。首次构建需联网获取前端依赖与许可。发布者还需要 Inno Setup 及独立管理的签名密钥，详见[维护者构建说明](docs/updates.md)。自建版本应使用自己的更新仓库和签名密钥。
 
 请只处理有权使用的内容，并遵守适用法律和网站条款。

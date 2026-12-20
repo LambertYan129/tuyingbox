@@ -1,7 +1,7 @@
-图影盒 v1.3.0 · Windows x64
+图影盒 v1.3.1 · Windows x64
 
 首次使用
-• 安装版运行 TuYingBox-Setup-v1.3.0.exe。便携版完整解压 ZIP，运行同目录内的图影盒.exe。请保留其余运行文件。
+• 安装版运行 TuYingBox-Setup-v1.3.1.exe。便携版完整解压 ZIP，运行同目录内的图影盒.exe。请保留其余运行文件。
 • 需要 Microsoft Edge WebView2 Evergreen 运行时。Python、FFmpeg、Deno、yt-dlp 等组件已随包提供。
 • 从旧版迁移时，进入设置 → 常规 → 导入设置，选择旧目录的 settings.json，检查下载位置和 Cookies 文件路径。
 • 右上角的布局按钮可切换顶部或左侧导航。设置 → 外观可调整配色、缩放、透明度和动画。低性能模式可减少玻璃效果。
